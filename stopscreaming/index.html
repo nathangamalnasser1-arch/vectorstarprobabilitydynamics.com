@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Stop Screaming</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:#0b0b10;color:#eee;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow:hidden}
+  .screen{position:fixed;inset:0;display:none;flex-direction:column}
+  .screen.on{display:flex}
+
+  /* Setup */
+  #setup{overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 20px 30px;gap:18px}
+  h1{font-size:26px;font-weight:800;letter-spacing:-.5px}
+  h1 span{background:linear-gradient(90deg,#ff2d55,#ffcc00,#34c759,#0af,#af52de);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .card{background:#16161f;border:1px solid #262633;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px}
+  label{font-size:13px;color:#9a9ab0;text-transform:uppercase;letter-spacing:.6px;font-weight:600}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .val{font-variant-numeric:tabular-nums;font-weight:700;color:#fff}
+  textarea,select,input[type=text]{width:100%;background:#0b0b10;color:#fff;border:1px solid #333;border-radius:10px;padding:12px;font-size:17px;font-family:inherit}
+  textarea{resize:vertical;min-height:70px}
+  input[type=range]{width:100%;accent-color:#ff2d55}
+  .meter{height:14px;background:#0b0b10;border-radius:7px;overflow:hidden;position:relative;border:1px solid #333}
+  .meter i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#34c759,#ffcc00,#ff2d55);transition:width .08s}
+  .meter b{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff}
+  .live{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center}
+  .live small{font-size:16px;color:#888;font-weight:600}
+  button{border:0;border-radius:12px;padding:16px;font-size:18px;font-weight:700;font-family:inherit;cursor:pointer}
+  .go{background:#ff2d55;color:#fff}
+  .ghost{background:#262633;color:#ddd;font-size:15px;padding:12px}
+  .hint{font-size:13px;color:#777;line-height:1.4}
+  .chk{display:flex;align-items:center;gap:10px;font-size:16px;color:#ddd}
+  .chk input{width:22px;height:22px;accent-color:#ff2d55}
+
+  /* Sleep */
+  #sleep{background:#000;align-items:center;justify-content:center}
+  #sleepInfo{color:#222;font-size:14px;text-align:center;line-height:1.6;user-select:none}
+  #sleepDb{font-size:28px;font-weight:700;color:#1c1c1c;font-variant-numeric:tabular-nums}
+
+  /* Alert */
+  #alert{align-items:center;justify-content:center;padding:24px;text-align:center}
+  #alertText{font-weight:900;line-height:1.05;text-transform:uppercase;word-break:break-word;text-shadow:0 0 30px rgba(0,0,0,.35)}
+  #alert.flash{animation:bg .5s steps(1) infinite}
+  #alert.flash #alertText{animation:fg .5s steps(1) infinite, pulse .5s ease-in-out infinite}
+  @keyframes bg{0%{background:#ff0040}16%{background:#ffea00}33%{background:#00ff6a}50%{background:#00c8ff}66%{background:#c800ff}83%{background:#ff7a00}}
+  @keyframes fg{0%{color:#fff}16%{color:#000}33%{color:#000}50%{color:#fff}66%{color:#fff}83%{color:#000}}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+</style>
+</head>
+<body>
+
+<!-- SETUP -->
+<section id="setup" class="screen on">
+  <h1><span>Stop Screaming</span></h1>
+
+  <div class="card">
+    <label>Live level</label>
+    <div class="live"><span id="liveDb">--</span> <small>dB</small></div>
+    <div class="meter"><i id="liveBar"></i><b id="liveMark"></b></div>
+    <button class="ghost" id="micBtn">Enable microphone</button>
+  </div>
+
+  <div class="card">
+    <label for="msg">Message to display</label>
+    <textarea id="msg">Stop screaming please</textarea>
+  </div>
+
+  <div class="card">
+    <div class="row"><label>Trigger level</label><span class="val"><span id="thrV"></span> dB</span></div>
+    <input type="range" id="thr" min="50" max="110" step="1">
+    <div class="row"><label>Must last</label><span class="val"><span id="holdV"></span> ms</span></div>
+    <input type="range" id="hold" min="100" max="2000" step="50">
+    <div class="row"><label>Flash for</label><span class="val"><span id="durV"></span> s</span></div>
+    <input type="range" id="dur" min="2" max="60" step="1">
+    <div class="row"><label>Calibration offset</label><span class="val"><span id="calV"></span> dB</span></div>
+    <input type="range" id="cal" min="60" max="130" step="1">
+    <p class="hint">Phone mics aren't lab meters. Compare with a real dB meter app and move the offset until the numbers match. Normal talking ≈ 60 dB, yelling ≈ 85–95 dB.</p>
+  </div>
+
+  <div class="card">
+    <label class="chk"><input type="checkbox" id="vib"> Vibrate on alert (Android)</label>
+    <label class="chk"><input type="checkbox" id="showDb"> Show dim dB reading in sleep mode</label>
+    <button class="ghost" id="testBtn">Test the alert</button>
+  </div>
+
+  <button class="go" id="startBtn">Start sleep mode</button>
+  <p class="hint">Sleep mode turns the screen black and keeps the phone awake. Plug the phone in. Double-tap the black screen to exit.</p>
+</section>
+
+<!-- SLEEP -->
+<section id="sleep" class="screen">
+  <div id="sleepInfo"><div id="sleepDb"></div>listening · double-tap to exit</div>
+</section>
+
+<!-- ALERT -->
+<section id="alert" class="screen">
+  <div id="alertText"></div>
+</section>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const DEF = { msg:'Stop screaming please', thr:85, hold:300, dur:8, cal:100, vib:true, showDb:false };
+  let S = { ...DEF };
+  try { Object.assign(S, JSON.parse(localStorage.getItem('stopScream') || '{}')); } catch(e){}
+  const save = () => { try { localStorage.setItem('stopScream', JSON.stringify(S)); } catch(e){} };
+
+  // ---- bind settings ----
+  const bindRange = k => { const el=$(k), v=$(k+'V'); el.value=S[k]; v.textContent=S[k];
+    el.oninput = () => { S[k]=+el.value; v.textContent=S[k]; save(); updMark(); }; };
+  ['thr','hold','dur','cal'].forEach(bindRange);
+  $('msg').value = S.msg; $('msg').oninput = e => { S.msg = e.target.value; save(); };
+  ['vib','showDb'].forEach(k => { $(k).checked=S[k]; $(k).onchange=e=>{ S[k]=e.target.checked; save(); }; });
+
+  const MIN=30, MAX=120;
+  const pct = db => Math.max(0,Math.min(100,(db-MIN)/(MAX-MIN)*100));
+  const updMark = () => $('liveMark').style.left = pct(S.thr)+'%';
+  updMark();
+
+  // ---- audio ----
+  let ctx, analyser, buf, stream, raf, mode='setup', overSince=0, alertUntil=0, smooth=0;
+
+  async function startMic(){
+    if (stream) return true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false } });
+    } catch(e){ alert('Microphone blocked: ' + e.message + '\nAllow mic access in your browser/app settings.'); return false; }
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') await ctx.resume();
+    const src = ctx.createMediaStreamSource(stream);
+    analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+    buf = new Float32Array(analyser.fftSize);
+    src.connect(analyser);
+    $('micBtn').textContent = 'Microphone on ✓'; $('micBtn').disabled = true;
+    loop();
+    return true;
+  }
+
+  function readDb(){
+    analyser.getFloatTimeDomainData(buf);
+    let sum=0; for (let i=0;i<buf.length;i++) sum += buf[i]*buf[i];
+    const rms = Math.sqrt(sum/buf.length) || 1e-9;
+    const db = 20*Math.log10(rms) + S.cal;        // dBFS + offset ≈ dB SPL
+    smooth = smooth ? smooth*0.7 + db*0.3 : db;
+    return Math.max(0, smooth);
+  }
+
+  function loop(){
+    const db = readDb(), now = performance.now(), r = Math.round(db);
+    if (mode==='setup'){ $('liveDb').textContent=r; $('liveBar').style.width=pct(db)+'%'; }
+    if (mode==='sleep'){
+      $('sleepDb').textContent = S.showDb ? r+' dB' : '';
+      if (db >= S.thr){ overSince = overSince || now; if (now-overSince >= S.hold) showAlert(); }
+      else overSince = 0;
+    }
+    if (mode==='alert'){
+      if (db >= S.thr) alertUntil = Math.max(alertUntil, now + S.dur*1000); // keep flashing while screaming continues
+      if (now >= alertUntil) setMode('sleep');
+    }
+    raf = requestAnimationFrame(loop);
+  }
+
+  // ---- screens ----
+  function setMode(m){
+    mode = m; overSince = 0;
+    ['setup','sleep','alert'].forEach(id => $(id).classList.toggle('on', id===m));
+    $('alert').classList.toggle('flash', m==='alert');
+  }
+
+  function fitText(){
+    const t=$('alertText'), len=Math.max(4,t.textContent.length);
+    const w=innerWidth, h=innerHeight;
+    t.style.fontSize = Math.min(w*0.9/Math.sqrt(len)*1.6, h*0.8/Math.sqrt(len)*1.1, w*0.28) + 'px';
+  }
+
+  function showAlert(test){
+    $('alertText').textContent = (S.msg || DEF.msg).trim();
+    fitText();
+    alertUntil = performance.now() + S.dur*1000;
+    setMode('alert');
+    if (S.vib && navigator.vibrate) try{ navigator.vibrate([400,150,400,150,400]); }catch(e){}
+  }
+  addEventListener('resize', () => mode==='alert' && fitText());
+
+  // ---- keep screen awake ----
+  let wakeLock=null;
+  async function keepAwake(on){
+    try {
+      const KA = window.Capacitor?.Plugins?.KeepAwake;          // native apps
+      if (KA){ on ? await KA.keepAwake() : await KA.allowSleep(); return; }
+      if (on && 'wakeLock' in navigator){ wakeLock = await navigator.wakeLock.request('screen'); }
+      if (!on && wakeLock){ await wakeLock.release(); wakeLock=null; }
+    } catch(e){ console.log('wake lock failed', e); }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState==='visible' && mode!=='setup') { keepAwake(true); ctx?.resume(); }
+  });
+
+  async function fullscreen(on){
+    try {
+      if (on && document.documentElement.requestFullscreen && !document.fullscreenElement) await document.documentElement.requestFullscreen();
+      if (!on && document.fullscreenElement) await document.exitFullscreen();
+    } catch(e){}
+  }
+
+  // ---- buttons ----
+  $('micBtn').onclick = startMic;
+  $('testBtn').onclick = async () => { if (await startMic()) showAlert(true); };
+  $('startBtn').onclick = async () => {
+    if (!await startMic()) return;
+    await fullscreen(true); await keepAwake(true);
+    if (!('wakeLock' in navigator) && !window.Capacitor?.Plugins?.KeepAwake)
+      alert('This browser cannot keep the screen on. Set screen auto-lock to "Never" while using sleep mode.');
+    setMode('sleep');
+  };
+
+  // double-tap to exit (sleep or alert)
+  let lastTap=0;
+  const exitTap = () => { const n=Date.now(); if (n-lastTap<350){ setMode('setup'); keepAwake(false); fullscreen(false); } lastTap=n; };
+  $('sleep').addEventListener('click', exitTap);
+  $('alert').addEventListener('click', exitTap);
+})();
+</script>
+</body>
+</html>
