@@ -49,6 +49,14 @@
   @keyframes bg{0%{background:#ff0040}16%{background:#ffea00}33%{background:#00ff6a}50%{background:#00c8ff}66%{background:#c800ff}83%{background:#ff7a00}}
   @keyframes fg{0%{color:#fff}16%{color:#000}33%{color:#000}50%{color:#fff}66%{color:#fff}83%{color:#000}}
   @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  /* QR */
+  #qr{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;z-index:9;padding:20px}
+  #qr.on{display:flex}
+  #qrBox{background:#fff;color:#111;border-radius:18px;padding:22px;text-align:center;display:flex;flex-direction:column;gap:14px;align-items:center;max-width:340px;width:100%}
+  #qrCode{width:260px;height:260px;display:flex;align-items:center;justify-content:center}
+  #qrCode img,#qrCode canvas{width:260px!important;height:260px!important}
+  #qrUrl{font-size:12px;word-break:break-all;color:#555}
+  #qrBox button{width:100%}
 </style>
 </head>
 <body>
@@ -85,11 +93,22 @@
     <label class="chk"><input type="checkbox" id="vib"> Vibrate on alert (Android)</label>
     <label class="chk"><input type="checkbox" id="showDb"> Show dim dB reading in sleep mode</label>
     <button class="ghost" id="testBtn">Test the alert</button>
+    <button class="ghost" id="qrBtn">Show QR code to share</button>
   </div>
 
   <button class="go" id="startBtn">Start sleep mode</button>
   <p class="hint">Sleep mode turns the screen black and keeps the phone awake. Plug the phone in. Double-tap the black screen to exit.</p>
 </section>
+
+<!-- QR -->
+<div id="qr">
+  <div id="qrBox">
+    <strong>Scan to open Stop Screaming</strong>
+    <div id="qrCode">Loading…</div>
+    <div id="qrUrl"></div>
+    <button class="go" id="qrClose">Close</button>
+  </div>
+</div>
 
 <!-- SLEEP -->
 <section id="sleep" class="screen">
@@ -217,6 +236,28 @@
       alert('This browser cannot keep the screen on. Set screen auto-lock to "Never" while using sleep mode.');
     setMode('sleep');
   };
+
+  // ---- QR code ----
+  const SITE = 'https://www.vectorstarprobabilitydynamics.com/stopscreaming/';
+  let qrDone = false;
+  function drawQr(){
+    const box = $('qrCode'); box.textContent = '';
+    new QRCode(box, { text: SITE, width: 260, height: 260, colorDark:'#000', colorLight:'#fff', correctLevel: QRCode.CorrectLevel.M });
+    qrDone = true;
+  }
+  $('qrUrl').textContent = SITE;
+  $('qrBtn').onclick = () => {
+    $('qr').classList.add('on');
+    if (qrDone) return;
+    if (window.QRCode) return drawQr();
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    sc.onload = drawQr;
+    sc.onerror = () => { $('qrCode').textContent = 'No internet — share the link below instead.'; };
+    document.head.appendChild(sc);
+  };
+  $('qrClose').onclick = () => $('qr').classList.remove('on');
+  $('qr').onclick = e => { if (e.target.id === 'qr') $('qr').classList.remove('on'); };
 
   // double-tap to exit (sleep or alert)
   let lastTap=0;
